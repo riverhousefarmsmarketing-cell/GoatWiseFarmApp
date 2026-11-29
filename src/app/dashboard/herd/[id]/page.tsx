@@ -30,6 +30,7 @@ import {
 } from '@/lib/utils';
 import { isFemale, toCanonicalCategory, getCategoryOptions, isCategoryConsistentWithSex } from '@/lib/animalVocab';
 import { useToast } from '@/components/ToastProvider';
+import { ColorPicker } from '@/components/ColorPicker';
 import {
   ArrowLeft,
   Edit,
@@ -1342,11 +1343,9 @@ export default function AnimalDetailPage() {
               placeholder="Tap here, then scan the chip — or type it"
               autoComplete="off"
             />
-            <Input
-              label="Color"
-              value={editData.color}
-              onChange={(e) => setEditData({ ...editData, color: e.target.value })}
-              placeholder="e.g., Black & tan"
+            <ColorPicker
+              value={editData.color || ''}
+              onChange={(v) => setEditData({ ...editData, color: v })}
             />
             <Input
               label="Markings"

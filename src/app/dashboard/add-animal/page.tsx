@@ -27,6 +27,7 @@ import { BREEDS } from '@/lib/breedData';
 import { normalizeMicrochip, findAnimalByMicrochip } from '@/lib/microchip';
 import { enqueue } from '@/lib/outbox';
 import { useToast } from '@/components/ToastProvider';
+import { ColorPicker } from '@/components/ColorPicker';
 
 // ==========================================
 // STATIC OPTIONS (species-independent)
@@ -191,7 +192,7 @@ export default function AddAnimalPage() {
     // Farm Management
     herd_id: '',
     group_ids: [] as string[],
-    born_on_farm: true,
+    born_on_farm: false,
     purchase_date: '',
     purchase_cost: '',
     purchase_source: '',
@@ -585,11 +586,9 @@ export default function AddAnimalPage() {
             />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="Color"
+            <ColorPicker
               value={form.color}
-              onChange={(e) => updateForm('color', e.target.value)}
-              placeholder="e.g., Black & White"
+              onChange={(v) => updateForm('color', v)}
             />
             <Input
               label="Markings"
