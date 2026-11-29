@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSupabaseClient } from '@/lib/supabase';
+import { createOrQueue } from '@/lib/offlineCreate';
 import { useToast } from '@/components/ToastProvider';
 import { format, subDays, addDays, parseISO } from 'date-fns';
 import type { HealthRecord, HealthRecordInsert, Inspection, InspectionInsert } from '@/types/database';
@@ -117,13 +118,14 @@ export function useCreateHealthRecord() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      const { data, error } = await getSupabaseClient().from('health_records')
-        .insert({ ...record, user_id: user.id })
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data as HealthRecord;
+      const res = await createOrQueue<HealthRecord>(
+        supabase,
+        user.id,
+        'health_records',
+        { ...record, user_id: user.id },
+        { label: 'health record' }
+      );
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: healthKeys.all });
@@ -239,13 +241,14 @@ export function useCreateInspection() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      const { data, error } = await getSupabaseClient().from('inspections')
-        .insert({ ...inspection, user_id: user.id })
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data;
+      const res = await createOrQueue<Inspection>(
+        supabase,
+        user.id,
+        'inspections',
+        { ...inspection, user_id: user.id },
+        { label: 'inspection' }
+      );
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: healthKeys.all });
