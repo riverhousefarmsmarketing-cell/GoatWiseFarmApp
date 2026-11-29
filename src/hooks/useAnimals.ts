@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSupabaseClient } from '@/lib/supabase';
+import { createOrQueue } from '@/lib/offlineCreate';
 import { categoryIs, isFemale } from '@/lib/animalVocab';
 import type { Animal, AnimalInsert, AnimalUpdate } from '@/types/database';
 
@@ -134,13 +135,14 @@ export function useCreateAnimal() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      const { data, error } = await getSupabaseClient().from('animals')
-        .insert({ ...animal, user_id: user.id })
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data as Animal;
+      const res = await createOrQueue<Animal>(
+        supabase,
+        user.id,
+        'animals',
+        { ...animal, user_id: user.id },
+        { label: 'animal' }
+      );
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: animalKeys.all });
