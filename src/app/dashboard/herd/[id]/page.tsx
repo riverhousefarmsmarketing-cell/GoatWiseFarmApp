@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSupabaseClient } from '@/lib/supabase';
 import { withSignedPhotoUrls } from '@/lib/photoUrls';
@@ -77,6 +77,7 @@ const statusOptions = [
 export default function AnimalDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const supabase = getSupabaseClient();
@@ -307,6 +308,20 @@ export default function AnimalDetailPage() {
     });
     setShowEditModal(true);
   };
+
+  // Deep-link: arriving with ?edit=1 (e.g. the Edit pencil on the herd list)
+  // opens the edit modal straight away. Run once, after the animal has loaded.
+  const autoEditOpened = useRef(false);
+  useEffect(() => {
+    if (autoEditOpened.current) return;
+    if (searchParams.get('edit') === '1' && animal) {
+      autoEditOpened.current = true;
+      handleEdit();
+      // Drop the query param so a refresh/back doesn't re-open it.
+      router.replace(`/dashboard/herd/${animalId}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [animal, searchParams]);
 
   // Species-aware breed options for edit modal
   const animalSpecies: Species = ((animal as any)?.species as Species) || 'goat';
