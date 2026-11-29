@@ -31,6 +31,7 @@ import {
 import { isFemale, toCanonicalCategory, getCategoryOptions, isCategoryConsistentWithSex } from '@/lib/animalVocab';
 import { useToast } from '@/components/ToastProvider';
 import { ColorPicker } from '@/components/ColorPicker';
+import { compressImage } from '@/lib/imageCompress';
 import {
   ArrowLeft,
   Edit,
@@ -395,8 +396,10 @@ export default function AnimalDetailPage() {
 
     setIsUploading(true);
     try {
-      for (const file of photoFiles) {
-        const ext = file.name.split('.').pop();
+      for (const original of photoFiles) {
+        // Shrink big phone photos before upload so saving + later loading are fast.
+        const file = await compressImage(original);
+        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
         const filename = `${user.id}/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
 
         const { error: uploadError } = await supabase.storage
@@ -423,10 +426,12 @@ export default function AnimalDetailPage() {
 
       queryClient.invalidateQueries({ queryKey: ['animal_photos', animalId] });
       queryClient.invalidateQueries({ queryKey: ['photos'] });
+      const n = photoFiles.length;
       setShowPhotoUploadModal(false);
       setPhotoFiles([]);
       setPhotoCaption('');
       setPhotoCategory('general');
+      toast.success(`${n} photo${n !== 1 ? 's' : ''} added ✓`);
     } catch (error) {
       console.error('Upload error:', error);
       toast.error('Error uploading photos. Please try again.');
@@ -501,7 +506,7 @@ export default function AnimalDetailPage() {
           {/* Avatar - show first photo or default */}
           <div className="w-20 h-20 rounded-xl bg-primary-100 flex items-center justify-center text-4xl overflow-hidden">
             {animalPhotos && animalPhotos.length > 0 ? (
-              <img src={animalPhotos[0].url} alt={animal.name} className="w-full h-full object-cover" />
+              <img src={animalPhotos[0].url} alt={animal.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
             ) : (
               speciesEmoji
             )}
@@ -1225,6 +1230,8 @@ export default function AnimalDetailPage() {
                   <img
                     src={photo.url}
                     alt={photo.caption || 'Photo'}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform group-hover:scale-105"
                   />
                   
