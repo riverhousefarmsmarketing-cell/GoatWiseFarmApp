@@ -426,6 +426,7 @@ export default function AnimalDetailPage() {
 
       queryClient.invalidateQueries({ queryKey: ['animal_photos', animalId] });
       queryClient.invalidateQueries({ queryKey: ['photos'] });
+      queryClient.invalidateQueries({ queryKey: ['herd-thumbnails'] });
       const n = photoFiles.length;
       setShowPhotoUploadModal(false);
       setPhotoFiles([]);

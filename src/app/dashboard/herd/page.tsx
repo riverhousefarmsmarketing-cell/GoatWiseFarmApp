@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { getSupabaseClient } from '@/lib/supabase';
+import { withSignedPhotoUrls } from '@/lib/photoUrls';
 import { useAnimals, useAnimalStats, useCreateAnimal, useDeleteAnimal, useUpdateAnimal } from '@/hooks/useAnimals';
 import { Card, Button, Input, Select, Badge, Modal, EmptyState, ErrorState, LoadingSpinner } from '@/components/ui';
 import { formatDate, calculateAge, getStatusColor, getCategoryDisplay } from '@/lib/utils';
@@ -101,6 +104,29 @@ export default function HerdPage() {
 
   const { data: animals, isLoading, isError, refetch } = useAnimals({ search, category, status });
   const { data: stats } = useAnimalStats();
+
+  // One representative (earliest) photo per animal, as a signed-URL thumbnail map
+  // keyed by animal id, for the list rows. Private bucket, so URLs are signed.
+  const { data: thumbs } = useQuery({
+    queryKey: ['herd-thumbnails'],
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const supabase = getSupabaseClient();
+      const { data, error } = await supabase
+        .from('photos')
+        .select('animal_id, filename, created_at')
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      const firstByAnimal = new Map<string, { animal_id: string; filename: string | null }>();
+      for (const row of (data ?? []) as any[]) {
+        if (row.animal_id && !firstByAnimal.has(row.animal_id)) firstByAnimal.set(row.animal_id, row);
+      }
+      const signed = await withSignedPhotoUrls(supabase, Array.from(firstByAnimal.values()));
+      const map: Record<string, string> = {};
+      for (const r of signed as any[]) if (r.animal_id && r.url) map[r.animal_id] = r.url;
+      return map;
+    },
+  });
   const createAnimal = useCreateAnimal();
   const updateAnimal = useUpdateAnimal();
   const deleteAnimal = useDeleteAnimal();
@@ -306,8 +332,18 @@ export default function HerdPage() {
                 href={`/dashboard/herd/${animal.id}`}
                 className="flex items-center gap-4 p-4 hover:bg-gray-50 transition-colors"
               >
-                <div className="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-semibold">
-                  {(animal as any).species === 'sheep' ? '🐑' : animal.name[0]}
+                <div className="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-semibold overflow-hidden shrink-0">
+                  {thumbs?.[animal.id] ? (
+                    <img
+                      src={thumbs[animal.id]}
+                      alt={animal.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    (animal as any).species === 'sheep' ? '🐑' : animal.name[0]
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
