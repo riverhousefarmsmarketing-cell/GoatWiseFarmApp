@@ -85,7 +85,7 @@ describeIfConfigured('RLS: cross-farm isolation', () => {
         user_id: farmA.userId,
         name: 'Isolation Probe',
         sex: 'female',
-        category: 'doe',
+        category: 'milking_female',
         species: 'goat',
       })
       .select()
@@ -166,7 +166,7 @@ describeIfConfigured('RLS: cross-farm isolation', () => {
       user_id: farmA.userId,
       name: 'Planted',
       sex: 'female',
-      category: 'doe',
+      category: 'milking_female',
       species: 'goat',
     });
 
@@ -179,5 +179,112 @@ describeIfConfigured('RLS: cross-farm isolation', () => {
 
     expect(error).toBeNull();
     expect(data).toHaveLength(0);
+  });
+});
+
+/**
+ * Farm sharing ("Farm Helpers", migration 024): a helper the owner invites and
+ * who accepts can read/write the owner's herd; a pending (un-accepted) helper
+ * and an unrelated stranger cannot; and a helper's own inserts are redirected
+ * into the owner's farm. These run in order (invite -> accept -> remove).
+ */
+describeIfConfigured('RLS: farm sharing (helpers)', () => {
+  let admin: SupabaseClient;
+  let owner: Farm;
+  let helper: Farm;
+  let stranger: Farm;
+  let sharedAnimalId: string;
+
+  const createFarm = async (label: string): Promise<Farm> => {
+    const email = `rls-test-${label}-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}@example.invalid`;
+    const { data, error } = await admin.auth.admin.createUser({
+      email,
+      password: PASSWORD,
+      email_confirm: true,
+    });
+    if (error) throw error;
+    const client = createClient(url!, anonKey!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { error: signInError } = await client.auth.signInWithPassword({ email, password: PASSWORD });
+    if (signInError) throw signInError;
+    return { userId: data.user!.id, email, client };
+  };
+
+  beforeAll(async () => {
+    admin = createClient(url!, serviceKey!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    owner = await createFarm('owner');
+    helper = await createFarm('helper');
+    stranger = await createFarm('stranger');
+
+    const { data, error } = await (owner.client.from('animals') as any)
+      .insert({
+        user_id: owner.userId,
+        name: 'Shared Goat',
+        sex: 'female',
+        category: 'milking_female',
+        species: 'goat',
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    sharedAnimalId = data.id;
+  });
+
+  afterAll(async () => {
+    if (owner?.userId) await admin.auth.admin.deleteUser(owner.userId);
+    if (helper?.userId) await admin.auth.admin.deleteUser(helper.userId);
+    if (stranger?.userId) await admin.auth.admin.deleteUser(stranger.userId);
+  });
+
+  it('a pending (un-accepted) helper cannot see the owner\'s animal', async () => {
+    const { data: invite, error: inviteErr } = await owner.client.rpc('add_farm_helper', {
+      helper_email: helper.email,
+    });
+    expect(inviteErr).toBeNull();
+    expect((invite as { status: string }).status).toBe('invited');
+
+    const { data } = await helper.client.from('animals').select('id').eq('id', sharedAnimalId);
+    expect(data ?? []).toHaveLength(0);
+  });
+
+  it('an accepted helper can see the owner\'s animal, and their inserts land in the owner\'s farm', async () => {
+    const { data: accept } = await helper.client.rpc('accept_farm_invite', {
+      p_owner_id: owner.userId,
+    });
+    expect((accept as { status: string }).status).toBe('accepted');
+
+    const { data: seen } = await helper.client.from('animals').select('id').eq('id', sharedAnimalId);
+    expect(seen).toHaveLength(1);
+
+    const { data: created, error } = await (helper.client.from('animals') as any)
+      .insert({
+        user_id: helper.userId, // deliberately wrong; the trigger must redirect it
+        name: 'Added By Helper',
+        sex: 'female',
+        category: 'milking_female',
+        species: 'goat',
+      })
+      .select('id, user_id')
+      .single();
+    expect(error).toBeNull();
+    expect(created.user_id).toBe(owner.userId);
+  });
+
+  it('a stranger cannot see the shared farm', async () => {
+    const { data } = await stranger.client.from('animals').select('id').eq('id', sharedAnimalId);
+    expect(data ?? []).toHaveLength(0);
+  });
+
+  it('removing a helper revokes their access', async () => {
+    const { error } = await owner.client.rpc('remove_farm_helper', { p_member_id: helper.userId });
+    expect(error).toBeNull();
+
+    const { data } = await helper.client.from('animals').select('id').eq('id', sharedAnimalId);
+    expect(data ?? []).toHaveLength(0);
   });
 });

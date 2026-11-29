@@ -355,6 +355,36 @@ export type Database = {
           },
         ]
       }
+      farm_members: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          id: string
+          member_id: string
+          owner_id: string
+          role: string
+          status: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          id?: string
+          member_id: string
+          owner_id: string
+          role?: string
+          status?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          id?: string
+          member_id?: string
+          owner_id?: string
+          role?: string
+          status?: string
+        }
+        Relationships: []
+      }
       feed_inventory: {
         Row: {
           created_at: string | null
@@ -1643,7 +1673,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      accept_farm_invite: { Args: { p_owner_id: string }; Returns: Json }
+      add_farm_helper: { Args: { helper_email: string }; Returns: Json }
+      can_access_farm: { Args: { row_owner: string }; Returns: boolean }
+      current_farm_owner: { Args: never; Returns: string }
+      list_farm_helpers: {
+        Args: never
+        Returns: {
+          created_at: string
+          email: string
+          member_id: string
+          status: string
+        }[]
+      }
+      my_farm_links: {
+        Args: never
+        Returns: {
+          owner_email: string
+          owner_id: string
+          status: string
+        }[]
+      }
+      remove_farm_helper: { Args: { p_member_id: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
@@ -1846,3 +1897,6 @@ export type PredationEventUpdate = Database['public']['Tables']['predation_event
 export type Photo = Database['public']['Tables']['photos']['Row'];
 export type PhotoInsert = Database['public']['Tables']['photos']['Insert'];
 export type PhotoUpdate = Database['public']['Tables']['photos']['Update'];
+export type FarmMember = Database['public']['Tables']['farm_members']['Row'];
+export type FarmMemberInsert = Database['public']['Tables']['farm_members']['Insert'];
+export type FarmMemberUpdate = Database['public']['Tables']['farm_members']['Update'];
