@@ -353,6 +353,19 @@ export default function HerdPage() {
                     {animal.verified ? 'Verified' : 'Verify'}
                   </button>
                   <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      router.push(`/dashboard/herd/${animal.id}?edit=1`);
+                    }}
+                    aria-label={`Edit ${animal.name}`}
+                    title="Edit this animal"
+                    className="p-2 text-gray-500 hover:text-rhf-forest-mid rounded-lg hover:bg-gray-100"
+                  >
+                    <Edit className="h-4 w-4" />
+                  </button>
+                  <button
                     onClick={async (e) => {
                       e.preventDefault();
                       if (await toast.confirm({ message: 'Are you sure you want to delete this animal?', confirmText: 'Delete', destructive: true })) {

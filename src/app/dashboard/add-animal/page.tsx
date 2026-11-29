@@ -167,6 +167,7 @@ export default function AddAnimalPage() {
     date_of_birth: '',
     color: '',
     markings: '',
+    birth_weight: '',
     weight: '',
     status: 'active',
     health_status: 'healthy',
@@ -266,23 +267,39 @@ export default function AddAnimalPage() {
          .single();
       if (error) throw error;
 
-      // Seed the intake weight as a weight_record so it shows up as a data point
-      // on the Weight/growth page (which reads only weight_records). Best-effort:
-      // the animal is already created, so a failure here shouldn't block success.
+      // Seed weight_records so entered weights show up as data points on the
+      // Weight/growth page (which reads only weight_records). Best-effort: the
+      // animal is already created, so a failure here shouldn't block success.
+      // Outside/reference animals aren't tracked, so skip them.
       const created = result as { id?: string } | null;
-      // Outside/reference animals aren't tracked, so skip the intake weight record.
-      if (!data.is_reference && created?.id && data.weight != null) {
-        try {
-          await (supabase.from('weight_records') as any).insert({
+      if (!data.is_reference && created?.id) {
+        const seedRows: any[] = [];
+        if (data.birth_weight != null) {
+          seedRows.push({
+            user_id: user?.id,
+            animal_id: created.id,
+            weight: data.birth_weight,
+            weight_unit: 'lbs',
+            date: data.date_of_birth || format(new Date(), 'yyyy-MM-dd'),
+            notes: 'Birth weight',
+          });
+        }
+        if (data.weight != null) {
+          seedRows.push({
             user_id: user?.id,
             animal_id: created.id,
             weight: data.weight,
             weight_unit: 'lbs',
-            date: data.date_of_birth || format(new Date(), 'yyyy-MM-dd'),
-            notes: 'Intake weight',
+            date: format(new Date(), 'yyyy-MM-dd'),
+            notes: 'Current weight',
           });
-        } catch (err) {
-          console.error('Could not create intake weight record:', err);
+        }
+        if (seedRows.length) {
+          try {
+            await (supabase.from('weight_records') as any).insert(seedRows);
+          } catch (err) {
+            console.error('Could not create weight record(s):', err);
+          }
         }
       }
 
@@ -372,6 +389,7 @@ export default function AddAnimalPage() {
       // Also populate the legacy combined column that some readers (e.g. printed
       // certificates) still use, so a new animal's color isn't blank there.
       color_markings: [form.color.trim(), form.markings.trim()].filter(Boolean).join(' — ') || null,
+      birth_weight: form.birth_weight ? parseFloat(form.birth_weight) : null,
       weight: form.weight ? parseFloat(form.weight) : null,
       status: form.status,
       health_status: form.health_status,
@@ -566,7 +584,7 @@ export default function AddAnimalPage() {
               onChange={(e) => updateForm('date_of_birth', e.target.value)}
             />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="Color"
               value={form.color}
@@ -579,13 +597,25 @@ export default function AddAnimalPage() {
               onChange={(e) => updateForm('markings', e.target.value)}
               placeholder="e.g., Star on forehead"
             />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
-              label="Weight (lbs)"
+              label="Birth weight (lb)"
+              type="number"
+              min="0"
+              step="0.1"
+              value={form.birth_weight}
+              onChange={(e) => updateForm('birth_weight', e.target.value)}
+              placeholder="Weight at birth"
+            />
+            <Input
+              label="Current weight (lb)"
               type="number"
               min="0"
               step="0.1"
               value={form.weight}
               onChange={(e) => updateForm('weight', e.target.value)}
+              placeholder="Most recent weight"
             />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

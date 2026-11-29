@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSupabaseClient } from '@/lib/supabase';
 import { withSignedPhotoUrls } from '@/lib/photoUrls';
@@ -77,6 +77,7 @@ const statusOptions = [
 export default function AnimalDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const supabase = getSupabaseClient();
@@ -312,6 +313,20 @@ export default function AnimalDetailPage() {
     setShowEditModal(true);
   };
 
+  // Deep-link: arriving with ?edit=1 (e.g. the Edit pencil on the herd list)
+  // opens the edit modal straight away. Run once, after the animal has loaded.
+  const autoEditOpened = useRef(false);
+  useEffect(() => {
+    if (autoEditOpened.current) return;
+    if (searchParams.get('edit') === '1' && animal) {
+      autoEditOpened.current = true;
+      handleEdit();
+      // Drop the query param so a refresh/back doesn't re-open it.
+      router.replace(`/dashboard/herd/${animalId}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [animal, searchParams]);
+
   // Species-aware breed options for edit modal
   const animalSpecies: Species = ((animal as any)?.species as Species) || 'goat';
   const speciesEmoji = animalSpecies === 'sheep' ? '🐑' : '🐐';
@@ -518,6 +533,32 @@ export default function AnimalDetailPage() {
                 }}
               >
                 {animal.verified ? 'Mark unverified' : 'Mark verified'}
+              </Button>
+              <Button
+                size="sm"
+                variant={animal.status === 'sold' ? 'outline' : 'secondary'}
+                loading={updateAnimal.isPending}
+                onClick={async () => {
+                  const makingSold = animal.status !== 'sold';
+                  if (
+                    makingSold &&
+                    !(await toast.confirm({
+                      title: 'Mark as sold?',
+                      message: `Mark ${animal.name} as sold? They'll move out of your active herd (you can set them back to active anytime).`,
+                      confirmText: 'Mark sold',
+                    }))
+                  ) {
+                    return;
+                  }
+                  try {
+                    await updateAnimal.mutateAsync({ id: animal.id, status: makingSold ? 'sold' : 'active' });
+                    toast.success(makingSold ? `${animal.name} marked sold.` : `${animal.name} back to active.`);
+                  } catch (e: any) {
+                    toast.error(`Could not update: ${e?.message || 'please try again.'}`);
+                  }
+                }}
+              >
+                {animal.status === 'sold' ? 'Mark active' : 'Mark sold'}
               </Button>
             </div>
             {animal.is_reference && (
@@ -1365,32 +1406,46 @@ export default function AnimalDetailPage() {
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Select Photos
+              Add Photos
             </label>
-            <label className="block">
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-primary-500 hover:bg-primary-50 transition-colors cursor-pointer">
-                {photoFiles.length > 0 ? (
-                  <div>
-                    <Camera className="h-8 w-8 mx-auto mb-2 text-primary-600" />
-                    <p className="font-medium text-gray-900">{photoFiles.length} photo(s) selected</p>
-                    <p className="text-sm text-gray-500">Click to change</p>
-                  </div>
-                ) : (
-                  <div>
-                    <Upload className="h-8 w-8 mx-auto mb-2 text-gray-400" />
-                    <p className="font-medium text-gray-700">Click to select photos</p>
-                    <p className="text-sm text-gray-500">JPG, PNG, or WebP</p>
-                  </div>
-                )}
-              </div>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handlePhotoFileSelect}
-                className="hidden"
-              />
-            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Take a photo — opens the device camera directly on phones/tablets.
+                  capture is ignored on desktop, where it falls back to a file picker. */}
+              <label className="block">
+                <div className="flex flex-col items-center justify-center border-2 border-rhf-forest-mid bg-rhf-forest-mid/5 rounded-lg p-6 text-center hover:bg-rhf-forest-mid/10 transition-colors cursor-pointer h-full">
+                  <Camera className="h-8 w-8 mb-2 text-rhf-forest-mid" />
+                  <p className="font-medium text-gray-900">Take a photo</p>
+                  <p className="text-sm text-gray-500">Use your camera</p>
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoFileSelect}
+                  className="hidden"
+                />
+              </label>
+              {/* Choose existing photos from the library. */}
+              <label className="block">
+                <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-primary-500 hover:bg-primary-50 transition-colors cursor-pointer h-full">
+                  <Upload className="h-8 w-8 mb-2 text-gray-400" />
+                  <p className="font-medium text-gray-700">Choose from library</p>
+                  <p className="text-sm text-gray-500">JPG, PNG, or WebP</p>
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handlePhotoFileSelect}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {photoFiles.length > 0 && (
+              <p className="mt-2 text-sm font-medium text-gray-700">
+                {photoFiles.length} photo{photoFiles.length !== 1 ? 's' : ''} selected (max 5)
+              </p>
+            )}
           </div>
 
           {photoFiles.length > 0 && (
