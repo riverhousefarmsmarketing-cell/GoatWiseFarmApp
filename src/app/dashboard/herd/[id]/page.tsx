@@ -303,6 +303,8 @@ export default function AnimalDetailPage() {
       tag_number: animal?.tag_number || '',
       registration_number: animal?.registration_number || '',
       microchip_id: animal?.microchip_id || '',
+      birth_weight: (animal as any)?.birth_weight ?? '',
+      weight: (animal as any)?.weight ?? '',
       notes: animal?.notes || '',
     });
     setShowEditModal(true);
@@ -340,6 +342,12 @@ export default function AnimalDetailPage() {
       name: editData.name.trim(),
       date_of_birth: editData.date_of_birth || null,
       microchip_id: microchip || null,
+      birth_weight:
+        editData.birth_weight === '' || editData.birth_weight == null
+          ? null
+          : parseFloat(editData.birth_weight),
+      weight:
+        editData.weight === '' || editData.weight == null ? null : parseFloat(editData.weight),
     });
   };
 
@@ -724,9 +732,15 @@ export default function AnimalDetailPage() {
                 <dd className="font-medium">{animal.microchip_id || '—'}</dd>
               </div>
               {/* Fields captured on the Add form that otherwise never appear. */}
+              {(animal as any).birth_weight != null && (
+                <div className="flex justify-between">
+                  <dt className="text-gray-500">Birth weight</dt>
+                  <dd className="font-medium">{(animal as any).birth_weight} lbs</dd>
+                </div>
+              )}
               {(animal as any).weight != null && (
                 <div className="flex justify-between">
-                  <dt className="text-gray-500">Weight</dt>
+                  <dt className="text-gray-500">Current weight</dt>
                   <dd className="font-medium">{(animal as any).weight} lbs</dd>
                 </div>
               )}
@@ -1274,6 +1288,26 @@ export default function AnimalDetailPage() {
               placeholder="Tap here, then scan the chip — or type it"
               autoComplete="off"
             />
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="Birth weight (lb)"
+                type="number"
+                min="0"
+                step="0.1"
+                value={editData.birth_weight}
+                onChange={(e) => setEditData({ ...editData, birth_weight: e.target.value })}
+                placeholder="Weight at birth"
+              />
+              <Input
+                label="Current weight (lb)"
+                type="number"
+                min="0"
+                step="0.1"
+                value={editData.weight}
+                onChange={(e) => setEditData({ ...editData, weight: e.target.value })}
+                placeholder="Most recent weight"
+              />
+            </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
               <textarea
