@@ -73,7 +73,7 @@ export function FeedbackButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Send feedback"
-        className="fixed z-40 right-4 inline-flex min-h-11 min-w-11 items-center gap-2 rounded-full bg-primary-600 px-4 py-3 text-white shadow-lg transition-colors hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+        className="fixed z-40 left-4 lg:left-[17rem] inline-flex min-h-11 min-w-11 items-center gap-2 rounded-full bg-primary-600 px-4 py-3 text-white shadow-lg transition-colors hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
         style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
       >
         <MessageSquarePlus className="h-5 w-5" />
