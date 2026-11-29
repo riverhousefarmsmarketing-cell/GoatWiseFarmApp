@@ -512,6 +512,32 @@ export default function AnimalDetailPage() {
               >
                 {animal.verified ? 'Mark unverified' : 'Mark verified'}
               </Button>
+              <Button
+                size="sm"
+                variant={animal.status === 'sold' ? 'outline' : 'secondary'}
+                loading={updateAnimal.isPending}
+                onClick={async () => {
+                  const makingSold = animal.status !== 'sold';
+                  if (
+                    makingSold &&
+                    !(await toast.confirm({
+                      title: 'Mark as sold?',
+                      message: `Mark ${animal.name} as sold? They'll move out of your active herd (you can set them back to active anytime).`,
+                      confirmText: 'Mark sold',
+                    }))
+                  ) {
+                    return;
+                  }
+                  try {
+                    await updateAnimal.mutateAsync({ id: animal.id, status: makingSold ? 'sold' : 'active' });
+                    toast.success(makingSold ? `${animal.name} marked sold.` : `${animal.name} back to active.`);
+                  } catch (e: any) {
+                    toast.error(`Could not update: ${e?.message || 'please try again.'}`);
+                  }
+                }}
+              >
+                {animal.status === 'sold' ? 'Mark active' : 'Mark sold'}
+              </Button>
             </div>
             {animal.is_reference && (
               <p className="text-sm text-amber-700 mt-1">
