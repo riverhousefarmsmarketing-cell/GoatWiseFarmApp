@@ -62,6 +62,7 @@ export type Database = {
       }
       animals: {
         Row: {
+          birth_weight: number | null
           born_on_farm: boolean | null
           breed: string | null
           castration_date: string | null
@@ -106,6 +107,7 @@ export type Database = {
           weight: number | null
         }
         Insert: {
+          birth_weight?: number | null
           born_on_farm?: boolean | null
           breed?: string | null
           castration_date?: string | null
@@ -150,6 +152,7 @@ export type Database = {
           weight?: number | null
         }
         Update: {
+          birth_weight?: number | null
           born_on_farm?: boolean | null
           breed?: string | null
           castration_date?: string | null
