@@ -4,9 +4,6 @@
 // generate_typescript_types). Do NOT hand-edit the generated block below; to
 // refresh it, regenerate and replace. The convenience aliases at the bottom are
 // maintained by hand and may be extended.
-//
-// Replacing the former hand-written types lets the typed Supabase client infer
-// real Insert/Update payloads, so the old `any` mutation escape hatch is gone.
 
 export type Json =
   | string
@@ -105,6 +102,7 @@ export type Database = {
           tattoo: string | null
           updated_at: string | null
           user_id: string
+          verified: boolean
           weight: number | null
         }
         Insert: {
@@ -148,6 +146,7 @@ export type Database = {
           tattoo?: string | null
           updated_at?: string | null
           user_id: string
+          verified?: boolean
           weight?: number | null
         }
         Update: {
@@ -191,6 +190,7 @@ export type Database = {
           tattoo?: string | null
           updated_at?: string | null
           user_id?: string
+          verified?: boolean
           weight?: number | null
         }
         Relationships: [
