@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSupabaseClient } from '@/lib/supabase';
@@ -339,8 +339,13 @@ export default function AddAnimalPage() {
     },
   });
 
+  const submittingRef = useRef(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Guard against rapid duplicate submits (double-tap, a repeated Enter, or a
+    // touch double-fire) each creating an identical animal before the mutation
+    // flips to pending and disables the button.
+    if (submittingRef.current || createAnimal.isPending) return;
     if (!form.name.trim()) {
       toast.error('Please enter a name for the animal.');
       return;
@@ -351,6 +356,8 @@ export default function AddAnimalPage() {
       toast.error('Please choose a category.');
       return;
     }
+
+    submittingRef.current = true;
 
     // A chip identifies exactly one animal. Warn (but allow an override, e.g.
     // re-entering an animal) if another record already carries this number.
@@ -366,6 +373,7 @@ export default function AddAnimalPage() {
             confirmText: 'Save anyway',
           }))
         ) {
+          submittingRef.current = false;
           return;
         }
       } catch (err) {
@@ -446,6 +454,8 @@ export default function AddAnimalPage() {
       await createAnimal.mutateAsync(animalData);
     } catch {
       /* handled by the mutation's onError */
+    } finally {
+      submittingRef.current = false;
     }
   };
 
