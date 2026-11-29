@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -18,6 +18,7 @@ import {
   X,
   ChevronDown,
   ChevronRight,
+  ChevronLeft,
   Folder,
   Shield,
   BookOpen,
@@ -125,7 +126,13 @@ const resourcesNavigation = [
   { name: 'Myths Debunked', href: '/dashboard/resources/myths', icon: HelpCircle },
 ];
 
-export function Sidebar() {
+export function Sidebar({
+  collapsed: desktopCollapsed,
+  setCollapsed,
+}: {
+  collapsed: boolean;
+  setCollapsed: (v: boolean) => void;
+}) {
   const pathname = usePathname();
   const { user, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -169,6 +176,19 @@ export function Sidebar() {
         {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </button>
 
+      {/* Desktop "show menu" button — only visible on lg when the sidebar is
+          collapsed, so the page gets full width but the menu is one tap away. */}
+      {desktopCollapsed && (
+        <button
+          className="hidden lg:flex fixed top-4 left-4 z-50 items-center gap-2 p-2 rounded-lg bg-white shadow-md text-[#105040] hover:bg-gray-50"
+          onClick={() => setCollapsed(false)}
+          aria-label="Show menu"
+          title="Show menu"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      )}
+
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
@@ -181,7 +201,9 @@ export function Sidebar() {
       <aside
         className={cn(
           'fixed lg:static inset-y-0 left-0 z-40 w-64 bg-[#031812] transform transition-transform duration-200',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+          // Collapsed on desktop: remove it from the layout so the page is full width.
+          desktopCollapsed && 'lg:hidden'
         )}
       >
         <div className="flex flex-col h-full">
@@ -194,6 +216,15 @@ export function Sidebar() {
               <h1 className="font-bold text-white font-display">GoatWise</h1>
               <p className="text-xs text-[#E8E0D8]/60">by RiverHouse Farms</p>
             </div>
+            {/* Collapse (desktop only) — slides the menu away to free up the page. */}
+            <button
+              className="hidden lg:flex ml-auto p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10"
+              onClick={() => setCollapsed(true)}
+              aria-label="Hide menu"
+              title="Hide menu"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
           </div>
 
           {/* Search */}
@@ -412,11 +443,30 @@ export function Sidebar() {
 }
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const [collapsed, setCollapsedState] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsedState(localStorage.getItem('gw.sidebarCollapsed') === '1');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const setCollapsed = (v: boolean) => {
+    setCollapsedState(v);
+    try {
+      localStorage.setItem('gw.sidebarCollapsed', v ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  };
+
   return (
     <div className="flex min-h-screen bg-[#FAFAF9]">
-      <Sidebar />
+      <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} />
       <main className="flex-1 lg:pl-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-8 pt-16 lg:pt-8">
+        {/* When collapsed, keep the top padding on desktop too so the floating
+            "show menu" button doesn't overlap the page heading. */}
+        <div className={cn('max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pt-16', !collapsed && 'lg:pt-8')}>
           {children}
         </div>
       </main>
