@@ -8,6 +8,7 @@ import { LoadingPage } from '@/components/ui';
 import { FeedbackButton } from '@/components/FeedbackButton';
 import { NotificationBanner } from '@/components/NotificationBanner';
 import { OutboxSync } from '@/components/OutboxSync';
+import { FarmBanner } from '@/components/FarmBanner';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -30,6 +31,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <DashboardLayout>
       <NotificationBanner />
+      <FarmBanner />
       {children}
       <FeedbackButton />
       <OutboxSync />

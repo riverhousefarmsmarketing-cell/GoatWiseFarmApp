@@ -38,6 +38,7 @@ MapPin,
   Package,
   Wrench,
   Sun,
+  UserPlus,
 } from 'lucide-react';
 
 // Global Search imports
@@ -108,6 +109,7 @@ const utilitiesNavigation = [
   { name: 'Import', href: '/dashboard/import', icon: Upload },
   { name: 'Export', href: '/dashboard/export', icon: Download },
   { name: 'Feed & Inventory', href: '/dashboard/feed', icon: Package },
+  { name: 'Farm Helpers', href: '/dashboard/helpers', icon: UserPlus },
 ];
 
 // RESOURCES - Knowledge base
