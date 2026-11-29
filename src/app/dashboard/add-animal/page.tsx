@@ -332,6 +332,7 @@ export default function AddAnimalPage() {
       queryClient.invalidateQueries({ queryKey: ['animals'] });
       queryClient.invalidateQueries({ queryKey: ['weight_records'] });
       queryClient.invalidateQueries({ queryKey: ['animal_groups'] });
+      toast.success(`${data?.name || 'Animal'} saved ✓`);
       router.push(`/dashboard/herd/${data.id}`);
     },
     onError: (e: any) => {
