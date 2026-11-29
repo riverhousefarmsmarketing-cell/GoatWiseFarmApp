@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useAnimals, useAnimalStats, useCreateAnimal, useDeleteAnimal } from '@/hooks/useAnimals';
+import { useAnimals, useAnimalStats, useCreateAnimal, useDeleteAnimal, useUpdateAnimal } from '@/hooks/useAnimals';
 import { Card, Button, Input, Select, Badge, Modal, EmptyState, ErrorState, LoadingSpinner } from '@/components/ui';
 import { formatDate, calculateAge, getStatusColor, getCategoryDisplay } from '@/lib/utils';
 import { categoryIs, categoriesForSex, isCategoryConsistentWithSex, type CanonicalCategory } from '@/lib/animalVocab';
-import { Plus, Search, Filter, Users, MoreVertical, Edit, Trash2, ScanLine } from 'lucide-react';
+import { Plus, Search, Filter, Users, MoreVertical, Edit, Trash2, ScanLine, CheckCircle2 } from 'lucide-react';
 import { normalizeMicrochip, findAnimalByMicrochip } from '@/lib/microchip';
 import Link from 'next/link';
 import { type Species, getSpeciesConfig } from '@/lib/speciesConfig';
@@ -28,6 +28,7 @@ export default function HerdPage() {
   const [speciesFilter, setSpeciesFilter] = useState<'all' | Species>('all');
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('active');
+  const [verifiedFilter, setVerifiedFilter] = useState<'all' | 'verified' | 'unverified'>('all');
   const [showAddModal, setShowAddModal] = useState(false);
   // Scan-to-find: a Bluetooth scanner paired as a keyboard types the chip
   // number into this box and presses Enter.
@@ -101,11 +102,26 @@ export default function HerdPage() {
   const { data: animals, isLoading, isError, refetch } = useAnimals({ search, category, status });
   const { data: stats } = useAnimalStats();
   const createAnimal = useCreateAnimal();
+  const updateAnimal = useUpdateAnimal();
   const deleteAnimal = useDeleteAnimal();
 
   const kidsCount = animals?.filter(a =>
     categoryIs(a, 'young_female') || categoryIs(a, 'young_male') || categoryIs(a, 'young')
   ).length || 0;
+
+  // Verified-status filter (for working through bulk-imported, unverified records).
+  const visibleAnimals = useMemo(
+    () =>
+      (animals ?? []).filter((a) =>
+        verifiedFilter === 'all'
+          ? true
+          : verifiedFilter === 'verified'
+          ? a.verified
+          : !a.verified
+      ),
+    [animals, verifiedFilter]
+  );
+  const unverifiedCount = animals?.filter((a) => !a.verified).length || 0;
 
   const handleSpeciesChange = (val: 'all' | Species) => {
     setSpeciesFilter(val);
@@ -250,6 +266,16 @@ export default function HerdPage() {
             onChange={(e) => setStatus(e.target.value)}
             className="w-full sm:w-32"
           />
+          <Select
+            options={[
+              { value: 'all', label: 'All records' },
+              { value: 'unverified', label: `Unverified${unverifiedCount ? ` (${unverifiedCount})` : ''}` },
+              { value: 'verified', label: 'Verified' },
+            ]}
+            value={verifiedFilter}
+            onChange={(e) => setVerifiedFilter(e.target.value as 'all' | 'verified' | 'unverified')}
+            className="w-full sm:w-40"
+          />
         </div>
       </Card>
 
@@ -261,7 +287,7 @@ export default function HerdPage() {
           </div>
         ) : isError ? (
           <ErrorState onRetry={() => refetch()} />
-        ) : !animals?.length ? (
+        ) : !visibleAnimals.length ? (
           <EmptyState
             icon={<Users className="h-12 w-12" />}
             title="No animals found"
@@ -274,7 +300,7 @@ export default function HerdPage() {
           />
         ) : (
           <div className="divide-y">
-            {animals.map((animal) => (
+            {visibleAnimals.map((animal) => (
               <Link
                 key={animal.id}
                 href={`/dashboard/herd/${animal.id}`}
@@ -289,6 +315,9 @@ export default function HerdPage() {
                     <Badge className={getStatusColor(animal.status)}>
                       {animal.status}
                     </Badge>
+                    {!animal.verified && (
+                      <Badge variant="warning">Unverified</Badge>
+                    )}
                   </div>
                   <p className="text-sm text-gray-500">
                     {animal.breed || 'Unknown breed'} • {getCategoryDisplay(animal.category, animal.species)}
@@ -296,6 +325,33 @@ export default function HerdPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async (e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      try {
+                        await updateAnimal.mutateAsync({ id: animal.id, verified: !animal.verified });
+                        toast.success(
+                          animal.verified
+                            ? `${animal.name} set back to unverified.`
+                            : `${animal.name} verified ✓`
+                        );
+                      } catch (err: any) {
+                        toast.error(`Could not update: ${err?.message || 'please try again.'}`);
+                      }
+                    }}
+                    aria-label={animal.verified ? `Mark ${animal.name} unverified` : `Verify ${animal.name}`}
+                    title={animal.verified ? 'Verified by a person — tap to undo' : 'Tap to verify this is the right animal'}
+                    className={
+                      animal.verified
+                        ? 'flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 whitespace-nowrap'
+                        : 'flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-white bg-rhf-forest-mid hover:opacity-90 whitespace-nowrap'
+                    }
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {animal.verified ? 'Verified' : 'Verify'}
+                  </button>
                   <button
                     onClick={async (e) => {
                       e.preventDefault();

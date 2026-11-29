@@ -481,9 +481,29 @@ export default function AnimalDetailPage() {
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold text-gray-900">{animal.name}</h1>
               <Badge className={getStatusColor(animal.status)}>{animal.status}</Badge>
+              {animal.verified ? (
+                <Badge variant="success">Verified ✓</Badge>
+              ) : (
+                <Badge variant="warning">Unverified</Badge>
+              )}
               {animal.is_reference && (
                 <Badge className="bg-amber-100 text-amber-800">Outside animal</Badge>
               )}
+              <Button
+                size="sm"
+                variant={animal.verified ? 'outline' : 'primary'}
+                loading={updateAnimal.isPending}
+                onClick={async () => {
+                  try {
+                    await updateAnimal.mutateAsync({ id: animal.id, verified: !animal.verified });
+                    toast.success(animal.verified ? 'Marked unverified.' : 'Marked verified.');
+                  } catch (e: any) {
+                    toast.error(`Could not update: ${e?.message || 'please try again.'}`);
+                  }
+                }}
+              >
+                {animal.verified ? 'Mark unverified' : 'Mark verified'}
+              </Button>
             </div>
             {animal.is_reference && (
               <p className="text-sm text-amber-700 mt-1">
