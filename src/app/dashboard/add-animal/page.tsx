@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSupabaseClient } from '@/lib/supabase';
@@ -27,6 +27,7 @@ import { BREEDS } from '@/lib/breedData';
 import { normalizeMicrochip, findAnimalByMicrochip } from '@/lib/microchip';
 import { enqueue } from '@/lib/outbox';
 import { useToast } from '@/components/ToastProvider';
+import { ColorPicker } from '@/components/ColorPicker';
 
 // ==========================================
 // STATIC OPTIONS (species-independent)
@@ -191,7 +192,7 @@ export default function AddAnimalPage() {
     // Farm Management
     herd_id: '',
     group_ids: [] as string[],
-    born_on_farm: true,
+    born_on_farm: false,
     purchase_date: '',
     purchase_cost: '',
     purchase_source: '',
@@ -338,8 +339,13 @@ export default function AddAnimalPage() {
     },
   });
 
+  const submittingRef = useRef(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Guard against rapid duplicate submits (double-tap, a repeated Enter, or a
+    // touch double-fire) each creating an identical animal before the mutation
+    // flips to pending and disables the button.
+    if (submittingRef.current || createAnimal.isPending) return;
     if (!form.name.trim()) {
       toast.error('Please enter a name for the animal.');
       return;
@@ -350,6 +356,8 @@ export default function AddAnimalPage() {
       toast.error('Please choose a category.');
       return;
     }
+
+    submittingRef.current = true;
 
     // A chip identifies exactly one animal. Warn (but allow an override, e.g.
     // re-entering an animal) if another record already carries this number.
@@ -365,6 +373,7 @@ export default function AddAnimalPage() {
             confirmText: 'Save anyway',
           }))
         ) {
+          submittingRef.current = false;
           return;
         }
       } catch (err) {
@@ -445,6 +454,8 @@ export default function AddAnimalPage() {
       await createAnimal.mutateAsync(animalData);
     } catch {
       /* handled by the mutation's onError */
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -585,11 +596,9 @@ export default function AddAnimalPage() {
             />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="Color"
+            <ColorPicker
               value={form.color}
-              onChange={(e) => updateForm('color', e.target.value)}
-              placeholder="e.g., Black & White"
+              onChange={(v) => updateForm('color', v)}
             />
             <Input
               label="Markings"

@@ -30,6 +30,7 @@ import {
 } from '@/lib/utils';
 import { isFemale, toCanonicalCategory, getCategoryOptions, isCategoryConsistentWithSex } from '@/lib/animalVocab';
 import { useToast } from '@/components/ToastProvider';
+import { ColorPicker } from '@/components/ColorPicker';
 import {
   ArrowLeft,
   Edit,
@@ -304,6 +305,8 @@ export default function AnimalDetailPage() {
       tag_number: animal?.tag_number || '',
       registration_number: animal?.registration_number || '',
       microchip_id: animal?.microchip_id || '',
+      color: (animal as any)?.color || '',
+      markings: (animal as any)?.markings || '',
       birth_weight: (animal as any)?.birth_weight ?? '',
       weight: (animal as any)?.weight ?? '',
       notes: animal?.notes || '',
@@ -357,6 +360,11 @@ export default function AnimalDetailPage() {
       name: editData.name.trim(),
       date_of_birth: editData.date_of_birth || null,
       microchip_id: microchip || null,
+      color: editData.color?.trim() || null,
+      markings: editData.markings?.trim() || null,
+      // Keep the legacy combined column some readers (printed certs) still use.
+      color_markings:
+        [editData.color?.trim(), editData.markings?.trim()].filter(Boolean).join(' — ') || null,
       birth_weight:
         editData.birth_weight === '' || editData.birth_weight == null
           ? null
@@ -789,6 +797,12 @@ export default function AnimalDetailPage() {
                 <div className="flex justify-between">
                   <dt className="text-gray-500">Color</dt>
                   <dd className="font-medium capitalize">{(animal as any).color}</dd>
+                </div>
+              )}
+              {(animal as any).markings && (
+                <div className="flex justify-between">
+                  <dt className="text-gray-500">Markings</dt>
+                  <dd className="font-medium">{(animal as any).markings}</dd>
                 </div>
               )}
               {(animal as any).purchase_date && (
@@ -1328,6 +1342,16 @@ export default function AnimalDetailPage() {
               onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
               placeholder="Tap here, then scan the chip — or type it"
               autoComplete="off"
+            />
+            <ColorPicker
+              value={editData.color || ''}
+              onChange={(v) => setEditData({ ...editData, color: v })}
+            />
+            <Input
+              label="Markings"
+              value={editData.markings}
+              onChange={(e) => setEditData({ ...editData, markings: e.target.value })}
+              placeholder="e.g., White belly, frosted ears"
             />
             <div className="grid grid-cols-2 gap-4">
               <Input
