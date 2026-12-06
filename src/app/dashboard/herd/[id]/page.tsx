@@ -124,6 +124,26 @@ export default function AnimalDetailPage() {
     }
   };
 
+  // One-tap CD&T: log a CD&T vaccination for today with the usual 2 ml SubQ,
+  // without opening the form. Stays on this animal.
+  const handleQuickCDT = async () => {
+    try {
+      await createHealthRecord.mutateAsync({
+        animal_id: animalId,
+        type: 'vaccination',
+        date: format(new Date(), 'yyyy-MM-dd'),
+        treatment: 'CD&T',
+        dosage: 2,
+        dosage_unit: 'ml',
+        route: 'SubQ',
+      } as any);
+      queryClient.invalidateQueries({ queryKey: ['animal_health', animalId] });
+      toast.success(`CD&T logged for ${animal?.name ?? 'this goat'} ✓`);
+    } catch (e: any) {
+      toast.error(`Could not log CD&T: ${e?.message || 'please try again.'}`);
+    }
+  };
+
   // Photo state
   const [showPhotoUploadModal, setShowPhotoUploadModal] = useState(false);
   const [showLightbox, setShowLightbox] = useState(false);
@@ -951,9 +971,29 @@ export default function AnimalDetailPage() {
         <div className="space-y-4">
           <div className="flex justify-between items-center">
             <h3 className="font-semibold text-gray-900">Health Records</h3>
-            <Button size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowAddHealthModal(true)}>
-              Add Record
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Syringe className="h-4 w-4" />}
+                onClick={handleQuickCDT}
+                loading={createHealthRecord.isPending}
+              >
+                Add CD&amp;T
+              </Button>
+              <Button
+                size="sm"
+                leftIcon={<Plus className="h-4 w-4" />}
+                onClick={() => {
+                  // Start a fresh record with today's date each time the form
+                  // opens (still editable), so it never shows a stale day.
+                  setNewHealth({ ...emptyHealth, date: format(new Date(), 'yyyy-MM-dd') });
+                  setShowAddHealthModal(true);
+                }}
+              >
+                Add Record
+              </Button>
+            </div>
           </div>
 
           {/* Latest Inspection */}
