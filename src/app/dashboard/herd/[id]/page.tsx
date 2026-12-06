@@ -981,7 +981,16 @@ export default function AnimalDetailPage() {
               >
                 Add CD&amp;T
               </Button>
-              <Button size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowAddHealthModal(true)}>
+              <Button
+                size="sm"
+                leftIcon={<Plus className="h-4 w-4" />}
+                onClick={() => {
+                  // Start a fresh record with today's date each time the form
+                  // opens (still editable), so it never shows a stale day.
+                  setNewHealth({ ...emptyHealth, date: format(new Date(), 'yyyy-MM-dd') });
+                  setShowAddHealthModal(true);
+                }}
+              >
                 Add Record
               </Button>
             </div>
