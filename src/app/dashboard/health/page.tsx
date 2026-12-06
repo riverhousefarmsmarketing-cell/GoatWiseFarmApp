@@ -20,6 +20,7 @@ import { getSupabaseClient } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ToastProvider';
+import { PickOrType, TREATMENT_OPTIONS } from '@/components/PickOrType';
 import type { HealthRecord } from '@/types/database';
 import {
   Card,
@@ -1325,11 +1326,13 @@ export default function HealthPage() {
             onChange={(e) => setNewRecord({ ...newRecord, date: e.target.value })}
             required
           />
-          <Input
-            label="Treatment/Procedure"
+          <PickOrType
+            label="Treatment / Vaccine / Procedure"
             value={newRecord.treatment}
-            onChange={(e) => setNewRecord({ ...newRecord, treatment: e.target.value })}
-            placeholder="e.g., CDT Vaccination, Ivermectin"
+            onChange={(v) => setNewRecord({ ...newRecord, treatment: v })}
+            options={TREATMENT_OPTIONS}
+            placeholder="Select a vaccine/treatment…"
+            otherPlaceholder="e.g., a treatment not listed"
           />
           <div className="grid grid-cols-2 gap-4">
             <Input
