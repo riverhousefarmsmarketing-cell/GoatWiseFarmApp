@@ -28,7 +28,8 @@ import {
   getStatusColor,
   getFamachaColor,
 } from '@/lib/utils';
-import { isFemale, toCanonicalCategory, getCategoryOptions, isCategoryConsistentWithSex } from '@/lib/animalVocab';
+import { isFemale, isIntactMale, toCanonicalCategory, getCategoryOptions, isCategoryConsistentWithSex } from '@/lib/animalVocab';
+import { useAnimals } from '@/hooks/useAnimals';
 import { useToast } from '@/components/ToastProvider';
 import { ColorPicker } from '@/components/ColorPicker';
 import { PickOrType, TREATMENT_OPTIONS } from '@/components/PickOrType';
@@ -382,6 +383,8 @@ export default function AnimalDetailPage() {
       markings: (animal as any)?.markings || '',
       birth_weight: (animal as any)?.birth_weight ?? '',
       weight: (animal as any)?.weight ?? '',
+      dam_id: (animal as any)?.dam_id || '',
+      sire_id: (animal as any)?.sire_id || '',
       notes: animal?.notes || '',
     });
     setShowEditModal(true);
@@ -411,6 +414,23 @@ export default function AnimalDetailPage() {
     { value: 'Mixed/Grade', label: 'Mixed/Grade' },
     { value: 'Other', label: 'Other' },
   ], [animalSpecies]);
+
+  // Candidate parents for the pedigree pickers in the edit modal. Include every
+  // status (a sold/deceased parent is still valid lineage), restrict to the same
+  // species, and never let an animal be its own parent.
+  const { data: allAnimals } = useAnimals({ includeReference: true });
+  const damChoices = useMemo(
+    () => (allAnimals || []).filter(
+      (a: any) => a.id !== animalId && isFemale(a) && (a.species || 'goat') === animalSpecies,
+    ),
+    [allAnimals, animalId, animalSpecies],
+  );
+  const sireChoices = useMemo(
+    () => (allAnimals || []).filter(
+      (a: any) => a.id !== animalId && isIntactMale(a) && (a.species || 'goat') === animalSpecies,
+    ),
+    [allAnimals, animalId, animalSpecies],
+  );
 
   const handleSaveEdit = async () => {
     if (!editData?.name?.trim()) return;
@@ -444,6 +464,9 @@ export default function AnimalDetailPage() {
           : parseFloat(editData.birth_weight),
       weight:
         editData.weight === '' || editData.weight == null ? null : parseFloat(editData.weight),
+      // Empty string isn't a valid uuid for these FK columns -- send null.
+      dam_id: editData.dam_id || null,
+      sire_id: editData.sire_id || null,
     });
   };
 
@@ -1440,6 +1463,24 @@ export default function AnimalDetailPage() {
               label="Registration Number"
               value={editData.registration_number}
               onChange={(e) => setEditData({ ...editData, registration_number: e.target.value })}
+            />
+            <Select
+              label="Dam (Mother)"
+              options={[
+                { value: '', label: 'Unknown / Not in system' },
+                ...damChoices.map((d: any) => ({ value: d.id, label: d.is_reference ? `${d.name} (outside)` : d.name })),
+              ]}
+              value={editData.dam_id}
+              onChange={(e) => setEditData({ ...editData, dam_id: e.target.value })}
+            />
+            <Select
+              label="Sire (Father)"
+              options={[
+                { value: '', label: 'Unknown / Not in system' },
+                ...sireChoices.map((s: any) => ({ value: s.id, label: s.is_reference ? `${s.name} (outside)` : s.name })),
+              ]}
+              value={editData.sire_id}
+              onChange={(e) => setEditData({ ...editData, sire_id: e.target.value })}
             />
             <Input
               label="Microchip ID"
