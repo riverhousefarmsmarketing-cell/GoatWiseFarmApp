@@ -31,6 +31,8 @@ import {
 import { isFemale, toCanonicalCategory, getCategoryOptions, isCategoryConsistentWithSex } from '@/lib/animalVocab';
 import { useToast } from '@/components/ToastProvider';
 import { ColorPicker } from '@/components/ColorPicker';
+import { PickOrType, TREATMENT_OPTIONS } from '@/components/PickOrType';
+import { useCreateHealthRecord } from '@/hooks/useHealth';
 import { compressImage } from '@/lib/imageCompress';
 import {
   ArrowLeft,
@@ -89,6 +91,38 @@ export default function AnimalDetailPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'health' | 'breeding' | 'milk' | 'lineage' | 'photos'>('overview');
   const [showEditModal, setShowEditModal] = useState(false);
   const [editData, setEditData] = useState<any>(null);
+
+  // Add a health record in-place (stays on this animal instead of navigating away)
+  const createHealthRecord = useCreateHealthRecord();
+  const emptyHealth = {
+    type: 'vaccination', treatment: '', date: format(new Date(), 'yyyy-MM-dd'),
+    medication: '', dosage: '', dosage_unit: 'ml', route: 'SubQ', notes: '',
+  };
+  const [showAddHealthModal, setShowAddHealthModal] = useState(false);
+  const [newHealth, setNewHealth] = useState({ ...emptyHealth });
+
+  const handleAddHealth = async () => {
+    if (!newHealth.type) return;
+    try {
+      await createHealthRecord.mutateAsync({
+        animal_id: animalId,
+        type: newHealth.type,
+        date: newHealth.date,
+        treatment: newHealth.treatment || null,
+        medication: newHealth.medication || null,
+        dosage: newHealth.dosage ? parseFloat(newHealth.dosage) : null,
+        dosage_unit: newHealth.dosage ? newHealth.dosage_unit : null,
+        route: newHealth.route || null,
+        notes: newHealth.notes || null,
+      } as any);
+      queryClient.invalidateQueries({ queryKey: ['animal_health', animalId] });
+      setShowAddHealthModal(false);
+      setNewHealth({ ...emptyHealth });
+      toast.success('Health record added ✓');
+    } catch (e: any) {
+      toast.error(`Could not save the record: ${e?.message || 'please try again.'}`);
+    }
+  };
 
   // Photo state
   const [showPhotoUploadModal, setShowPhotoUploadModal] = useState(false);
@@ -917,11 +951,9 @@ export default function AnimalDetailPage() {
         <div className="space-y-4">
           <div className="flex justify-between items-center">
             <h3 className="font-semibold text-gray-900">Health Records</h3>
-            <Link href="/dashboard/health">
-              <Button size="sm" leftIcon={<Plus className="h-4 w-4" />}>
-                Add Record
-              </Button>
-            </Link>
+            <Button size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowAddHealthModal(true)}>
+              Add Record
+            </Button>
           </div>
 
           {/* Latest Inspection */}
@@ -1489,6 +1521,99 @@ export default function AnimalDetailPage() {
             onChange={(e) => setPhotoCaption(e.target.value)}
             placeholder="Add a description..."
           />
+        </div>
+      </Modal>
+
+      {/* Add Health Record Modal — in-place, so you stay on this animal */}
+      <Modal
+        open={showAddHealthModal}
+        onClose={() => setShowAddHealthModal(false)}
+        title={`Add health record — ${animal.name}`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setShowAddHealthModal(false)}>Cancel</Button>
+            <Button onClick={handleAddHealth} loading={createHealthRecord.isPending}>Save</Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Select
+            label="Type"
+            value={newHealth.type}
+            onChange={(e) => setNewHealth({ ...newHealth, type: e.target.value })}
+            options={[
+              { value: 'vaccination', label: 'Vaccination' },
+              { value: 'treatment', label: 'Treatment' },
+              { value: 'deworming', label: 'Deworming' },
+              { value: 'hoof_trim', label: 'Hoof trim' },
+              { value: 'injury', label: 'Injury' },
+              { value: 'illness', label: 'Illness' },
+              { value: 'other', label: 'Other' },
+            ]}
+          />
+          <PickOrType
+            label="Treatment / Vaccine / Procedure"
+            value={newHealth.treatment}
+            onChange={(v) => setNewHealth({ ...newHealth, treatment: v })}
+            options={TREATMENT_OPTIONS}
+            placeholder="Select a vaccine/treatment…"
+            otherPlaceholder="e.g., a treatment not listed"
+          />
+          <Input
+            label="Date"
+            type="date"
+            value={newHealth.date}
+            onChange={(e) => setNewHealth({ ...newHealth, date: e.target.value })}
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Medication (optional)"
+              value={newHealth.medication}
+              onChange={(e) => setNewHealth({ ...newHealth, medication: e.target.value })}
+              placeholder="e.g., Bar-Vac CD/T"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                label="Dose"
+                type="number"
+                step="0.1"
+                value={newHealth.dosage}
+                onChange={(e) => setNewHealth({ ...newHealth, dosage: e.target.value })}
+                placeholder="2"
+              />
+              <Select
+                label="Unit"
+                value={newHealth.dosage_unit}
+                onChange={(e) => setNewHealth({ ...newHealth, dosage_unit: e.target.value })}
+                options={[
+                  { value: 'ml', label: 'ml' },
+                  { value: 'cc', label: 'cc' },
+                  { value: 'mg', label: 'mg' },
+                ]}
+              />
+            </div>
+          </div>
+          <Select
+            label="Route"
+            value={newHealth.route}
+            onChange={(e) => setNewHealth({ ...newHealth, route: e.target.value })}
+            options={[
+              { value: 'SubQ', label: 'SubQ (under the skin)' },
+              { value: 'IM', label: 'IM (into muscle)' },
+              { value: 'Oral', label: 'Oral' },
+              { value: 'Topical', label: 'Topical' },
+              { value: '', label: 'N/A' },
+            ]}
+          />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <textarea
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              rows={3}
+              value={newHealth.notes}
+              onChange={(e) => setNewHealth({ ...newHealth, notes: e.target.value })}
+            />
+          </div>
         </div>
       </Modal>
 
