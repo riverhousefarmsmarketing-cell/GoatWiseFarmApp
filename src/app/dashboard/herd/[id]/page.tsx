@@ -47,6 +47,7 @@ import {
   FileText,
   Activity,
   Syringe,
+  Scissors,
   Stethoscope,
   DollarSign,
   Clock,
@@ -141,6 +142,23 @@ export default function AnimalDetailPage() {
       toast.success(`CD&T logged for ${animal?.name ?? 'this goat'} ✓`);
     } catch (e: any) {
       toast.error(`Could not log CD&T: ${e?.message || 'please try again.'}`);
+    }
+  };
+
+  // One-tap hoof trim: log a hoof trim for today without opening the form.
+  // Stays on this animal.
+  const handleQuickHoofTrim = async () => {
+    try {
+      await createHealthRecord.mutateAsync({
+        animal_id: animalId,
+        type: 'hoof_trim',
+        date: format(new Date(), 'yyyy-MM-dd'),
+        treatment: 'Hoof trim',
+      } as any);
+      queryClient.invalidateQueries({ queryKey: ['animal_health', animalId] });
+      toast.success(`Hoof trim logged for ${animal?.name ?? 'this goat'} ✓`);
+    } catch (e: any) {
+      toast.error(`Could not log hoof trim: ${e?.message || 'please try again.'}`);
     }
   };
 
@@ -980,6 +998,15 @@ export default function AnimalDetailPage() {
                 loading={createHealthRecord.isPending}
               >
                 Add CD&amp;T
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Scissors className="h-4 w-4" />}
+                onClick={handleQuickHoofTrim}
+                loading={createHealthRecord.isPending}
+              >
+                Hoof Trim
               </Button>
               <Button
                 size="sm"
