@@ -9,7 +9,7 @@ import { Card, Button, Input, Select, Badge, Modal, EmptyState, ErrorState, Load
 import { formatDate, calculateAge, getStatusColor, getCategoryDisplay } from '@/lib/utils';
 import { categoryIs, categoriesForSex, isCategoryConsistentWithSex, type CanonicalCategory } from '@/lib/animalVocab';
 import { Plus, Search, Filter, Users, MoreVertical, Edit, Trash2, ScanLine, CheckCircle2 } from 'lucide-react';
-import { normalizeMicrochip, findAnimalByMicrochip } from '@/lib/microchip';
+import { normalizeMicrochip, lookupAnimalByChip } from '@/lib/microchip';
 import Link from 'next/link';
 import { type Species, getSpeciesConfig } from '@/lib/speciesConfig';
 import { BREEDS } from '@/lib/breedData';
@@ -38,19 +38,26 @@ export default function HerdPage() {
   const [scanValue, setScanValue] = useState('');
   const [scanLookingUp, setScanLookingUp] = useState(false);
   const [scanNotFound, setScanNotFound] = useState<string | null>(null);
+  const [scanAmbiguous, setScanAmbiguous] = useState<string | null>(null);
 
   const handleScan = async () => {
     const chip = normalizeMicrochip(scanValue);
     if (!chip) return;
     setScanLookingUp(true);
     setScanNotFound(null);
+    setScanAmbiguous(null);
     try {
-      const owner = await findAnimalByMicrochip(chip);
-      if (owner) {
-        router.push(`/dashboard/herd/${owner.id}`);
+      // Accepts a full scan or just the last few digits (see lookupAnimalByChip).
+      const { match, ambiguous } = await lookupAnimalByChip(chip);
+      if (match) {
+        router.push(`/dashboard/herd/${match.id}`);
         return;
       }
-      setScanNotFound(chip);
+      if (ambiguous) {
+        setScanAmbiguous(chip);
+      } else {
+        setScanNotFound(chip);
+      }
     } catch (e: any) {
       toast.error(`Could not look up the microchip: ${e?.message || 'please try again.'}`);
     } finally {
@@ -242,15 +249,21 @@ export default function HerdPage() {
             <input
               type="text"
               aria-label="Scan or enter a microchip number"
-              placeholder="Scan microchip — tap here, then scan"
+              placeholder="Scan microchip, or type the last 6 digits — tap here"
               value={scanValue}
-              onChange={(e) => { setScanValue(e.target.value); setScanNotFound(null); }}
+              onChange={(e) => { setScanValue(e.target.value); setScanNotFound(null); setScanAmbiguous(null); }}
               autoComplete="off"
               className="w-full pl-10 pr-4 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
           </div>
           <Button type="submit" variant="secondary" loading={scanLookingUp}>Find</Button>
         </form>
+        {scanAmbiguous && (
+          <p className="mt-2 text-sm text-gray-600">
+            Several animals end in <span className="font-mono">{scanAmbiguous}</span> — type a few more
+            digits, or use the search box below.
+          </p>
+        )}
         {scanNotFound && (
           <p className="mt-2 text-sm text-gray-600">
             No animal has microchip <span className="font-mono">{scanNotFound}</span>.{' '}
