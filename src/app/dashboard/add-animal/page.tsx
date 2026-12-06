@@ -464,8 +464,7 @@ export default function AddAnimalPage() {
     setForm(prev => ({ ...prev, [field]: value }));
   };
 
-  // Only offer categories consistent with the chosen sex, and clear the
-  // category if a sex change makes the current one contradictory -- so sex and
+  // Only offer categories consistent with the chosen sex -- so sex and
   // category can never be saved in conflict.
   const visibleCategoryOptions = useMemo(() => {
     const allowed = categoriesForSex(form.sex);
@@ -474,11 +473,18 @@ export default function AddAnimalPage() {
   }, [categoryOptions, form.sex]);
 
   const updateSex = (newSex: string) => {
-    setForm(prev => ({
-      ...prev,
-      sex: newSex,
-      category: isCategoryConsistentWithSex(newSex, prev.category) ? prev.category : '',
-    }));
+    setForm(prev => {
+      // If the current category still fits the new sex, keep it.
+      if (prev.category && isCategoryConsistentWithSex(newSex, prev.category)) {
+        return { ...prev, sex: newSex };
+      }
+      // Otherwise pick the first category valid for this sex, so the form always
+      // has a saveable category the user can see and change -- instead of silently
+      // blanking it, which used to block Save with no obvious reason.
+      const allowed = categoriesForSex(newSex);
+      const fallback = allowed && allowed.length > 0 ? allowed[0] : prev.category;
+      return { ...prev, sex: newSex, category: fallback };
+    });
   };
 
   const toggleGroupId = (groupId: string) => {
