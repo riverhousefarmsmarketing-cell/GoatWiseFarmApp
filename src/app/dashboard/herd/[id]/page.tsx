@@ -30,6 +30,7 @@ import {
 } from '@/lib/utils';
 import { isFemale, isIntactMale, toCanonicalCategory, getCategoryOptions, isCategoryConsistentWithSex } from '@/lib/animalVocab';
 import { useAnimals } from '@/hooks/useAnimals';
+import { useHerds } from '@/hooks/useHerds';
 import { useToast } from '@/components/ToastProvider';
 import { ColorPicker } from '@/components/ColorPicker';
 import { PickOrType, TREATMENT_OPTIONS } from '@/components/PickOrType';
@@ -385,6 +386,7 @@ export default function AnimalDetailPage() {
       weight: (animal as any)?.weight ?? '',
       dam_id: (animal as any)?.dam_id || '',
       sire_id: (animal as any)?.sire_id || '',
+      herd_id: (animal as any)?.herd_id || '',
       notes: animal?.notes || '',
     });
     setShowEditModal(true);
@@ -419,6 +421,7 @@ export default function AnimalDetailPage() {
   // status (a sold/deceased parent is still valid lineage), restrict to the same
   // species, and never let an animal be its own parent.
   const { data: allAnimals } = useAnimals({ includeReference: true });
+  const { data: herds } = useHerds();
   const damChoices = useMemo(
     () => (allAnimals || []).filter(
       (a: any) => a.id !== animalId && isFemale(a) && (a.species || 'goat') === animalSpecies,
@@ -467,6 +470,7 @@ export default function AnimalDetailPage() {
       // Empty string isn't a valid uuid for these FK columns -- send null.
       dam_id: editData.dam_id || null,
       sire_id: editData.sire_id || null,
+      herd_id: editData.herd_id || null,
     });
   };
 
@@ -1481,6 +1485,15 @@ export default function AnimalDetailPage() {
               ]}
               value={editData.sire_id}
               onChange={(e) => setEditData({ ...editData, sire_id: e.target.value })}
+            />
+            <Select
+              label="Herd / Pasture"
+              options={[
+                { value: '', label: 'Unassigned' },
+                ...(herds || []).map((h: any) => ({ value: h.id, label: h.name })),
+              ]}
+              value={editData.herd_id}
+              onChange={(e) => setEditData({ ...editData, herd_id: e.target.value })}
             />
             <Input
               label="Microchip ID"
